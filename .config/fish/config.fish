@@ -31,7 +31,6 @@ fish_add_path --global --prepend \
     ~/.dotnet/tools \
     ~/.niss/bin \
     ~/.opencode/bin \
-    ~/.antigravity/antigravity/bin \
     ~/flutter/bin \
     /usr/local/app/bin \
     $ANDROID_HOME/emulator \

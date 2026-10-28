@@ -58,3 +58,19 @@ vim.g.lazyvim_prettier_needs_config = true
 vim.g.lazyvim_picker = "snacks"
 vim.g.lazyvim_cmp = "blink.cmp"
 vim.g.lazyvim_python_lsp = "basedpyright"
+
+-- cms2's source/.editorconfig says end_of_line = crlf, but the repo stores LF.
+-- Applying it flips the buffer to ff=dos, so gitsigns marks every line changed
+-- and :w would rewrite the file as CRLF. Keep the format detected from disk;
+-- only apply editorconfig's end_of_line to files that don't exist yet.
+do
+  local ec = require("editorconfig")
+  local apply = ec.properties.end_of_line
+  ec.properties.end_of_line = function(bufnr, val, opts)
+    local name = vim.api.nvim_buf_get_name(bufnr)
+    if name ~= "" and vim.uv.fs_stat(name) then
+      return
+    end
+    return apply(bufnr, val, opts)
+  end
+end

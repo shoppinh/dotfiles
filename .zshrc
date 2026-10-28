@@ -48,7 +48,6 @@ for dev_path in \
   "$HOME/.dotnet/tools" \
   "$HOME/.niss/bin" \
   "$HOME/.opencode/bin" \
-  "$HOME/.antigravity/antigravity/bin" \
   "$HOME/flutter/bin" \
   "/usr/local/app/bin" \
   "$ANDROID_HOME/emulator" \
