@@ -14,6 +14,18 @@ return {
     event = very_lazy,
     opts = {
       current_line_blame = true,
+      -- Meta-repo sessions cwd at the superproject. Pass the repo that owns
+      -- the buffer so submodule files are not blamed as uncommitted.
+      _on_attach_pre = function(bufnr, callback)
+        local dir = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
+        local toplevel = vim.fn.systemlist({ "git", "-C", dir, "rev-parse", "--show-toplevel" })[1]
+        local gitdir = vim.fn.systemlist({ "git", "-C", dir, "rev-parse", "--absolute-git-dir" })[1]
+        if toplevel and gitdir and not toplevel:find("^fatal") and not gitdir:find("^fatal") then
+          callback({ toplevel = toplevel, gitdir = gitdir })
+        else
+          callback()
+        end
+      end,
     },
   },
   { "nvim-treesitter/nvim-treesitter-context", event = very_lazy },

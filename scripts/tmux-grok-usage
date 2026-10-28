@@ -1,0 +1,51 @@
+#!/bin/bash
+# Grok plan usage for the tmux status line (used in ~/.tmux.conf status-right).
+# Mirrors ~/.claude/tmux-usage.sh and tmux-agy-usage.
+# `grok usage --json` takes ~7s, so results are cached in ~/.cache/tmux-grok-usage.json
+# and refreshed in the background when older than 5 minutes. Cache older than
+# 15 minutes is greyed out. Prints nothing if there's no data yet.
+cache="$HOME/.cache/tmux-grok-usage.json"
+mkdir -p "$(dirname "$cache")"
+now=$(date +%s)
+mtime=$(stat -f %m "$cache" 2>/dev/null || echo 0)
+if [ $((now - mtime)) -gt 300 ] && ! pgrep -f "tmux-grok-usage-refresh" >/dev/null; then
+  grok_bin=$(command -v grok || echo "$HOME/.local/bin/grok")
+  ( exec -a tmux-grok-usage-refresh bash -c '
+      out=$("$1" usage --json 2>/dev/null) || exit 0
+      printf "%s" "$out" | jq -e ".status == \"ok\"" >/dev/null 2>&1 || exit 0
+      tmp=$(mktemp "$2.XXXXXX") || exit 0
+      if printf "%s\n" "$out" > "$tmp"; then
+        mv -f "$tmp" "$2"
+      else
+        rm -f "$tmp"
+      fi
+    ' _ "$grok_bin" "$cache" ) </dev/null >/dev/null 2>&1 &
+fi
+[ -r "$cache" ] || exit 0
+jq -r --argjson now "$now" --argjson captured "$mtime" '
+  def ts: if . == null then null
+          elif type == "number" then (if . > 1e12 then ./1000 else . end)
+          else (sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | try fromdateiso8601 catch null) end;
+  def countdown:
+    if . >= 84600 then "\((. / 86400) | round)d"
+    elif . >= 3600 then "\((. / 3600) | round)h"
+    else "\((. / 60) | floor)m" end;
+  def period_label:
+    if . == "weekly" then "7d"
+    elif . == "monthly" then "30d"
+    elif . == "daily" then "24h"
+    else (. // "?") end;
+  select(.usedPercent != null)
+  | ((.resetsAt // .resetsAtMs) | ts) as $reset
+  | (($now - $captured) > 900) as $stale
+  | (.period | period_label) as $label
+  | "#[fg=colour231]⊘ Grok "
+    + if $reset != null and $now >= $reset then
+        "#[fg=colour244]\($label) 0%"
+      else
+        (.usedPercent | if . < 0 then 0 elif . > 100 then 100 else . end) as $p
+        | (if $stale then "colour244" elif $p < 50 then "green" elif $p < 80 then "yellow" else "red" end) as $c
+        | "#[fg=colour250]\($label) #[fg=\($c)]\($p | round)%"
+          + (if $reset != null then " #[fg=colour244]↻\($reset - $now | countdown)" else "" end)
+      end
+' "$cache" 2>/dev/null
